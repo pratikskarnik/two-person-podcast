@@ -14,8 +14,31 @@ Generate a two-speaker podcast episode from a topic using Google Gemini for dial
 - Piper binary and voice models:
   - Download Piper for Windows: https://github.com/rhasspy/piper/releases
   - Download two voice models (e.g., en_US-amy-low.onnx, en_US-ryan-low.onnx)
-- Google API (LLM only):
-  - Gemini API key (`GEMINI_API_KEY`)
+  - Google API (LLM only):
+    - Gemini API key (`GEMINI_API_KEY`)
+
+## Download Piper voice models via command
+Run the downloader once per voice you need. From the project root:
+
+```powershell
+python -m piper.download_voices <voice-id>
+```
+
+Examples you can use (run each as a separate command):
+
+```powershell
+# English (Speaker A/B examples)
+python -m piper.download_voices en_US-amy-low
+python -m piper.download_voices en_US-ryan-low
+
+# Hindi (Speaker A/B examples)
+python -m piper.download_voices hi_IN-pratham-medium
+python -m piper.download_voices hi_IN-rohan-medium
+```
+
+Notes:
+- The command downloads model files (often `.onnx` or `.onnx.gz`). If you get `.onnx.gz`, decompress to `.onnx` before use.
+- Place the resulting `.onnx` files under a folder like `voices/` and reference them via `.env` (`PIPER_VOICE_EN_A/B`, `PIPER_VOICE_HI_A/B`).
 
 ## Setup
 1. Create and activate a virtual environment.

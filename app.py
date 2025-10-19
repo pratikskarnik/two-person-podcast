@@ -11,6 +11,7 @@ from src.storage import save_episode_metadata, list_episodes
 st.set_page_config(page_title="Podcast Generator", page_icon="🎙️", layout="centered")
 
 settings = load_settings()
+can_run = True
 
 st.title("🎙️ Two-Person Podcast Generator")
 st.caption("Gemini for script • Google Cloud TTS for audio")
@@ -21,19 +22,65 @@ with st.sidebar:
     settings.style = st.text_input("Style/tones", value=settings.style or "Insightful, friendly, lightly humorous")
     settings.minutes = st.slider("Target length (minutes)", 1, 20, settings.minutes or 5)
     st.subheader("Voices")
-    settings.language_code = st.text_input("Language code", value=settings.language_code)
-    settings.voice_a = st.text_input("Voice A", value=settings.voice_a)
-    settings.voice_b = st.text_input("Voice B", value=settings.voice_b)
+    # Language toggle
+    use_english = st.toggle("Language: English (toggle for Hindi)", value=(settings.language_code or "").lower().startswith("en"))
+    settings.language_code = "en-US" if use_english else "hi-IN"
+    st.markdown(f"**Selected language:** {'English (en-US)' if use_english else 'Hindi (hi-IN)'}")
+
+    # Resolve env-configured Piper voice paths for each language
+    en_a = (os.getenv("PIPER_VOICE_EN_A", "").strip().strip("'\""))
+    en_b = (os.getenv("PIPER_VOICE_EN_B", "").strip().strip("'\""))
+    hi_a = (os.getenv("PIPER_VOICE_HI_A", "").strip().strip("'\""))
+    hi_b = (os.getenv("PIPER_VOICE_HI_B", "").strip().strip("'\""))
+
+    # Speaker A toggle between A/B for selected language
+    st.caption("Speaker A voice")
+    a_use_b = st.toggle("Use Voice B for Speaker A (otherwise Voice A)", value=False)
+    if use_english:
+        settings.voice_a = en_b if a_use_b and en_b else en_a
+        if not (en_a or en_b):
+            st.warning("No English Piper voices set in env (PIPER_VOICE_EN_A/B)")
+            can_run = False
+    else:
+        settings.voice_a = hi_b if a_use_b and hi_b else hi_a
+        if not (hi_a or hi_b):
+            st.warning("No Hindi Piper voices set in env (PIPER_VOICE_HI_A/B)")
+            can_run = False
+
+    # Speaker B toggle between A/B for selected language
+    st.caption("Speaker B voice")
+    b_use_b = st.toggle("Use Voice B for Speaker B (otherwise Voice A)", value=True)
+    if use_english:
+        settings.voice_b = en_b if b_use_b and en_b else en_a
+    else:
+        settings.voice_b = hi_b if b_use_b and hi_b else hi_a
+
+    # Show resolved voice paths and enforce distinct voices
+    st.markdown("**Resolved voices**")
+    st.code(f"A: {settings.voice_a or '(none)'}\nB: {settings.voice_b or '(none)'}", language="text")
+    if (settings.voice_a and settings.voice_b) and (settings.voice_a.strip().strip("'\"") == settings.voice_b.strip().strip("'\"")):
+        st.error("Voice A and Voice B must be different. Adjust the toggles or set different env paths.")
+        can_run = False
+    if not settings.voice_a or not settings.voice_b:
+        st.error("Both Voice A and Voice B must be set for the selected language.")
+        can_run = False
+
     settings.speaking_rate = st.number_input("Speaking rate", min_value=0.25, max_value=4.0, value=float(settings.speaking_rate), step=0.05)
     settings.pitch = st.number_input("Pitch", min_value=-20.0, max_value=20.0, value=float(settings.pitch), step=0.5)
 
 col1, col2 = st.columns(2)
 with col1:
-    run_btn = st.button("Generate Episode", type="primary")
+    run_btn = st.button("Generate Episode", type="primary", disabled=not can_run)
 with col2:
     refresh_btn = st.button("Refresh History")
 
 if run_btn:
+    # Server-side guards to enforce constraints
+    if not can_run:
+        st.stop()
+    if (settings.voice_a and settings.voice_b) and (settings.voice_a.strip().strip("'\"") == settings.voice_b.strip().strip("'\"")):
+        st.error("Voice A and Voice B cannot be the same.")
+        st.stop()
     with st.status("Generating script...", expanded=False) as status:
         try:
             script = generate_dialogue_script(

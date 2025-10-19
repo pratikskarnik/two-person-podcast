@@ -5,7 +5,8 @@ import google.generativeai as genai
 SYSTEM_PROMPT = (
     "You are a podcast writer. Given a topic, produce a two-person dialogue between Speaker A and Speaker B. "
     "Write engaging, concise turns. Avoid monologues longer than 3 sentences. Target total duration approximately as requested. Keep the conversation close to or slightly above the requested duration."
-    "Reverify the duration of the conversation after writing it."
+    "Reverify the duration of the conversation after writing it. "
+    "IMPORTANT: Choose natural human names for the two speakers based on language settings (see prompt). In the dialogue text, the characters should address each other by these names (not 'A' or 'B'). Keep the JSON schema speakers strictly as 'A' or 'B'. "
     "Return ONLY valid JSON with the schema: {\n 'turns': [ {'speaker': 'A'|'B', 'text': '...'} ]\n}."
 )
 
@@ -14,9 +15,20 @@ def generate_dialogue_script(api_key: str, topic: str, minutes: int, style: str,
         raise ValueError("Missing GEMINI_API_KEY")
     genai.configure(api_key=api_key)
 
-    lang_hint = "Write all dialogue text in the specified language."
-    if (language_code or "").lower().startswith("hi"):
-        lang_hint = "Write all dialogue text in Hindi using Devanagari script. In case of hindi both speakers are male."
+    # Language-specific guidance for names and addressing style
+    lc = (language_code or "").lower()
+    if lc.startswith("hi"):
+        lang_hint = (
+            "Write all dialogue text in Hindi using Devanagari script. "
+            "Use two male names for the speakers (e.g., 'आरव' and 'रोहन'). "
+            "In the dialogue text, have them address each other by these names (not 'A' or 'B')."
+        )
+    else:
+        lang_hint = (
+            "Write all dialogue text in English. "
+            "Use two female names for the speakers (e.g., 'Maya' and 'Olivia'). "
+            "In the dialogue text, have them address each other by these names (not 'A' or 'B')."
+        )
 
     prompt = (
         f"Topic: {topic}\n"
