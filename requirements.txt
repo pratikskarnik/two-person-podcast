@@ -1,0 +1,7 @@
+streamlit
+python-dotenv
+pydub
+google-generativeai
+protobuf
+piper-tts
+onnxruntime
